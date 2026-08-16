@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impressions Leaderboard</title>
+<style>
+  :root {
+    --surface: #ffffff;
+    --surface-2: #f6f7f9;
+    --line: #e4e7ec;
+    --line-strong: #d0d5dd;
+    --ink: #16181c;
+    --ink-2: #52586b;
+    --ink-muted: #868da3;
+    --accent: #1d6fd6;
+    --accent-soft: #e8f0fd;
+    --up: #157a52;
+    --down: #b0431f;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --surface: #101216;
+      --surface-2: #171a20;
+      --line: #262a33;
+      --line-strong: #363c48;
+      --ink: #f2f4f8;
+      --ink-2: #a9b1c3;
+      --ink-muted: #757d90;
+      --accent: #6aa9f5;
+      --accent-soft: #1a2637;
+      --up: #56c79a;
+      --down: #f08a63;
+    }
+  }
+  :root[data-theme="dark"] {
+    --surface: #101216;
+    --surface-2: #171a20;
+    --line: #262a33;
+    --line-strong: #363c48;
+    --ink: #f2f4f8;
+    --ink-2: #a9b1c3;
+    --ink-muted: #757d90;
+    --accent: #6aa9f5;
+    --accent-soft: #1a2637;
+    --up: #56c79a;
+    --down: #f08a63;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font: 15px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 40px 20px 72px; }
+
+  header { margin-bottom: 28px; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+  .sub { margin: 0; color: var(--ink-2); font-size: 14px; }
+  .sub b { color: var(--ink); font-weight: 600; }
+
+  /* filter row — one row above the table */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin: 22px 0 14px;
+  }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button {
+    appearance: none; border: 0; background: var(--surface);
+    color: var(--ink-2); font: inherit; font-size: 13px;
+    padding: 7px 13px; cursor: pointer; min-height: 34px;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .seg button:hover:not([aria-pressed="true"]) { background: var(--surface-2); color: var(--ink); }
+  .spacer { flex: 1 1 auto; }
+  input[type="search"] {
+    font: inherit; font-size: 13px; padding: 7px 11px; min-height: 34px;
+    border: 1px solid var(--line); border-radius: 9px;
+    background: var(--surface); color: var(--ink); width: 180px;
+  }
+  input[type="search"]:focus-visible, .seg button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+
+  /* summary tiles */
+  .tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+  .tile {
+    flex: 1 1 150px; padding: 13px 15px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .tile .label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--ink-muted); margin-bottom: 3px;
+  }
+  .tile .value { font-size: 23px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; min-width: 860px; }
+  thead th {
+    text-align: left; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);
+    padding: 11px 14px; background: var(--surface-2);
+    border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  thead th.sortable { cursor: pointer; user-select: none; }
+  thead th.sortable:hover { color: var(--ink); }
+  thead th[aria-sort] { color: var(--accent); }
+  thead th .caret { opacity: 0.7; }
+  tbody td {
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: var(--surface-2); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .rank { color: var(--ink-muted); font-variant-numeric: tabular-nums; width: 46px; font-size: 13px; }
+  .rank.top { color: var(--accent); font-weight: 700; }
+
+  .who { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%; flex: none;
+    background: var(--accent-soft); object-fit: cover;
+    display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; color: var(--accent);
+  }
+  .who a { color: var(--ink); text-decoration: none; font-weight: 600; }
+  .who a:hover { text-decoration: underline; }
+  .who .handle { display: block; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+
+  .chip {
+    display: inline-block; padding: 2px 7px; border-radius: 5px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+    border: 1px solid var(--line-strong); color: var(--ink-2);
+  }
+  .chip.with-logo {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 3px;
+  }
+
+  /* team identity — the logos carry their own brand background, so they stay
+     legible in both themes; a missing file falls back to initials */
+  .team { display: flex; align-items: center; gap: 10px; }
+  .mark {
+    width: 17px; height: 17px; border-radius: 4px; flex: none;
+    object-fit: contain; background: var(--surface-2);
+  }
+  /* logos differ in width; a fixed slot keeps the team names in one column */
+  .team .slot { width: 112px; flex: none; display: flex; justify-content: center; }
+  .wordmark {
+    display: block; height: 26px; width: auto; max-width: 112px;
+    border-radius: 6px; border: 1px solid var(--line);
+  }
+  .fallback {
+    display: grid; place-items: center;
+    font-size: 10px; font-weight: 700; color: var(--ink-2);
+    background: var(--surface-2); border: 1px solid var(--line);
+  }
+  .mark.fallback { font-size: 8px; border-radius: 4px; }
+  .team .label { font-weight: 600; }
+  .team .members { display: block; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+
+  .streak { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .streak.hot { color: var(--down); }
+  .streak.zero { color: var(--ink-muted); font-weight: 400; }
+
+  .total { font-size: 15px; font-weight: 650; }
+  .delta { font-size: 13px; }
+  .delta.up { color: var(--up); }
+  .delta.down { color: var(--down); }
+  .delta.flat { color: var(--ink-muted); }
+
+  .spark { display: block; }
+  .spark-cell { width: 108px; }
+  .spark-empty { color: var(--ink-muted); font-size: 12px; }
+
+  .empty {
+    border: 1px dashed var(--line-strong); border-radius: var(--radius);
+    padding: 34px 26px; color: var(--ink-2); background: var(--surface-2);
+  }
+  .empty h2 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+  .empty code {
+    background: var(--surface); border: 1px solid var(--line);
+    padding: 1px 5px; border-radius: 5px; font-size: 13px;
+  }
+  .empty ol { margin: 0; padding-left: 20px; }
+  .empty li { margin-bottom: 7px; }
+
+  .notes {
+    margin-top: 14px; padding: 11px 14px; font-size: 13px;
+    border: 1px solid var(--line-strong); border-left: 3px solid var(--down);
+    border-radius: 8px; color: var(--ink-2); background: var(--surface-2);
+  }
+  footer { margin-top: 20px; font-size: 12px; color: var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Impressions Leaderboard</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+
+  <div id="tiles" class="tiles"></div>
+
+  <div class="controls" id="controls" hidden>
+    <div class="seg" role="group" aria-label="View" id="viewFilter"></div>
+    <div class="seg" role="group" aria-label="Filter by platform" id="platformFilter"></div>
+    <span class="spacer"></span>
+    <input type="search" id="search" placeholder="Filter handles…" aria-label="Filter the board">
+  </div>
+
+  <div id="board"></div>
+  <div id="notes"></div>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="/api/data" onerror="window.__dataMissing = true"></script>
+<script>
+(() => {
+  const DATA = window.LEADERBOARD_DATA ?? null;
+  const board = document.getElementById('board');
+  const PLATFORMS = { x: 'X' };
+
+  const fmt = (n) => {
+    if (n == null) return '—';
+    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+    if (Math.abs(n) >= 1e4) return Math.round(n / 1e3) + 'K';
+    if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return String(n);
+  };
+  const exact = (n) => (n == null ? '' : n.toLocaleString('en-US'));
+
+  if (!DATA || !DATA.entries?.length) {
+    board.innerHTML = `
+      <div class="empty">
+        <h2>No numbers yet</h2>
+        <ol>
+          <li>Set <code>X_BEARER_TOKEN</code> in the Vercel project's
+              environment variables.</li>
+          <li>Wait for the daily refresh, or trigger it now:
+              <code>GET /api/refresh</code> with the
+              <code>CRON_SECRET</code> bearer token.</li>
+          <li>Reload this page.</li>
+        </ol>
+        ${(DATA?.notes ?? []).map((n) => `<p>${n}</p>`).join('')}
+      </div>`;
+    document.getElementById('sub').textContent =
+      'Waiting on the first snapshot from /api/refresh.';
+    return;
+  }
+
+  const TEAMS = DATA.teams ?? {};
+  const UNASSIGNED = '_none';
+
+  /** Impressions, change and per-post average, given a day-by-day history. */
+  function stats(hist, impressions, posts) {
+    const prev = hist.length > 1 ? hist[hist.length - 2].impressions : null;
+    const delta = prev == null ? null : impressions - prev;
+    return {
+      hist,
+      delta,
+      deltaPct: prev ? (delta / prev) * 100 : null,
+      avg: posts ? Math.round(impressions / posts) : null,
+    };
+  }
+
+  // ---- derive per-entry stats -------------------------------------------
+  const rows = DATA.entries.map((e) => {
+    const hist = (e.history ?? []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    return {
+      ...e,
+      // Sortable/searchable team text — `team` itself is just an id.
+      teamLabel: e.team ? TEAMS[e.team]?.name ?? e.team : 'Unassigned',
+      ...stats(hist, e.impressions, e.posts),
+    };
+  });
+
+  /**
+   * One row per team. A member with no snapshot on a given date carries their
+   * last reading forward rather than counting as zero — otherwise the day a
+   * handle joins the board shows up as a cliff in the team's trend.
+   */
+  function mergeHistory(members) {
+    const dates = [...new Set(members.flatMap((m) => m.hist.map((s) => s.date)))].sort();
+    return dates.map((date) => {
+      let impressions = 0;
+      let posts = 0;
+      for (const m of members) {
+        let at = null;
+        for (const s of m.hist) {
+          if (s.date > date) break;
+          at = s;
+        }
+        if (at) { impressions += at.impressions; posts += at.posts; }
+      }
+      return { date, impressions, posts };
+    });
+  }
+
+  function buildTeams(source) {
+    const byId = new Map();
+    for (const r of source) {
+      const id = r.team ?? UNASSIGNED;
+      if (!byId.has(id)) {
+        byId.set(id, {
+          team: id,
+          name: id === UNASSIGNED ? 'Unassigned' : TEAMS[id]?.name ?? id,
+          logo: TEAMS[id]?.logo ?? null,
+          mark: TEAMS[id]?.mark ?? null,
+          members: [],
+        });
+      }
+      byId.get(id).members.push(r);
+    }
+
+    return [...byId.values()].map((t) => {
+      const impressions = t.members.reduce((s, m) => s + m.impressions, 0);
+      const posts = t.members.reduce((s, m) => s + (m.posts ?? 0), 0);
+      return {
+        ...t,
+        impressions,
+        posts,
+        count: t.members.length,
+        // A team's streak is its best live one — one member keeps it alive.
+        streak: Math.max(...t.members.map((m) => m.streak ?? 0)),
+        bestStreak: Math.max(...t.members.map((m) => m.bestStreak ?? 0)),
+        ...stats(mergeHistory(t.members), impressions, posts),
+      };
+    });
+  }
+
+  const present = [...new Set(rows.map((r) => r.platform))];
+  let view = 'people';
+  let platform = 'all';
+  let query = '';
+  let sortKey = 'impressions';
+  let sortDir = -1;
+
+  // ---- filter row -------------------------------------------------------
+  const controls = document.getElementById('controls');
+  const search = document.getElementById('search');
+
+  function buildSeg(id, options, isCurrent, pick) {
+    const seg = document.getElementById(id);
+    for (const [key, label] of options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(isCurrent(key)));
+      b.onclick = () => {
+        pick(key);
+        [...seg.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+        render();
+      };
+      seg.append(b);
+    }
+  }
+
+  buildSeg(
+    'viewFilter',
+    [['people', 'People'], ['teams', 'Teams']],
+    (key) => key === view,
+    (key) => {
+      view = key;
+      // Column sets differ, so a sort key from the other view may not exist.
+      sortKey = 'impressions';
+      sortDir = -1;
+      search.placeholder = view === 'teams' ? 'Filter teams…' : 'Filter handles…';
+    }
+  );
+
+  if (present.length > 1) {
+    buildSeg(
+      'platformFilter',
+      [['all', 'All'], ...present.map((p) => [p, PLATFORMS[p] ?? p])],
+      (key) => key === platform,
+      (key) => { platform = key; }
+    );
+  } else {
+    document.getElementById('platformFilter').remove();
+  }
+
+  controls.hidden = false;
+  search.addEventListener('input', (ev) => {
+    query = ev.target.value.trim().toLowerCase();
+    render();
+  });
+
+  // ---- sparkline: single series, so one accent hue and no legend --------
+  function sparkline(hist) {
+    if (hist.length < 2) return '<span class="spark-empty">—</span>';
+
+    const w = 92, h = 26, pad = 4;
+    const vals = hist.map((s) => s.impressions);
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const span = hi - lo || 1;
+    const x = (i) => pad + (i * (w - pad * 2)) / (hist.length - 1);
+    const y = (v) => h - pad - ((v - lo) / span) * (h - pad * 2);
+
+    const line = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+    const area = `${line} L${x(vals.length - 1).toFixed(1)} ${h} L${x(0).toFixed(1)} ${h} Z`;
+    const label = `${hist.length} readings, ${exact(lo)} to ${exact(hi)} impressions`;
+
+    return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"
+                 role="img" aria-label="${label}"><title>${label}</title>
+      <path d="${area}" fill="var(--accent)" opacity="0.12"/>
+      <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${x(vals.length - 1).toFixed(1)}" cy="${y(vals.at(-1)).toFixed(1)}" r="2.75"
+              fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+    </svg>`;
+  }
+
+  function deltaCell(r) {
+    if (r.delta == null) return '<span class="delta flat">new</span>';
+    if (r.delta === 0) return '<span class="delta flat">±0</span>';
+    const up = r.delta > 0;
+    const pct = r.deltaPct == null ? '' : ` (${up ? '+' : ''}${r.deltaPct.toFixed(0)}%)`;
+    return `<span class="delta ${up ? 'up' : 'down'}" title="${exact(r.delta)} vs previous reading">
+      ${up ? '▲' : '▼'} ${fmt(Math.abs(r.delta))}${pct}</span>`;
+  }
+
+  /** Days in a row with a post. Warm once it's a habit rather than a spurt. */
+  function streakCell(r) {
+    const now = r.streak ?? 0;
+    const best = r.bestStreak ?? 0;
+    if (!now) {
+      const why = best
+        ? `No post yet today or yesterday — best run in the window was ${best} day(s)`
+        : 'No posts in the window';
+      return `<span class="streak zero" title="${why}">—</span>`;
+    }
+    const title =
+      `${now} day(s) in a row with a post` +
+      (best > now ? ` — best in the window: ${best}` : '') +
+      (r.count ? ' (the team’s longest live run)' : '');
+    return `<span class="streak${now >= 7 ? ' hot' : ''}" title="${title}">🔥 ${now}d</span>`;
+  }
+
+  /**
+   * An image that swaps itself for `fallback` if the file isn't there, so a
+   * team without a logo yet degrades to initials (or its name) instead of a
+   * broken image.
+   */
+  function imgOr(src, cls, alt, fallback) {
+    if (!src) return fallback;
+    return `<img class="${cls}" src="${src}" alt="${alt}"
+                 onerror="this.insertAdjacentHTML('afterend', this.dataset.fb); this.remove()"
+                 data-fb="${fallback.replace(/"/g, '&quot;')}">`;
+  }
+
+  const initialsOf = (name) =>
+    name.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 2).toUpperCase();
+
+  /** Square icon — the People table, where the team name is spelled out next to it. */
+  function markFor(t) {
+    const fallback = `<span class="mark fallback" aria-hidden="true">${initialsOf(t.name)}</span>`;
+    return imgOr(t.mark ?? t.logo, 'mark', '', fallback);
+  }
+
+  /** Full wordmark — the Teams table, where it stands in for the name itself. */
+  function wordmarkFor(t) {
+    return imgOr(t.logo, 'wordmark', t.name, `<span class="label">${t.name}</span>`);
+  }
+
+  function teamChip(r) {
+    if (!r.team) return '<span class="chip">—</span>';
+    const t = TEAMS[r.team] ?? { name: r.team };
+    return `<span class="chip with-logo">${markFor({ ...t, name: t.name ?? r.team })}${t.name ?? r.team}</span>`;
+  }
+
+  const PERSON_COLUMNS = [
+    { key: 'rank',        label: '#',            sortable: false },
+    { key: 'name',        label: 'Handle',       sortable: true  },
+    { key: 'teamLabel',   label: 'Team',         sortable: true  },
+    { key: 'platform',    label: 'Platform',     sortable: true,  hideWhenSingle: true },
+    { key: 'impressions', label: 'Impressions',  sortable: true,  num: true },
+    { key: 'delta',       label: 'Change',       sortable: true,  num: true },
+    { key: 'posts',       label: 'Posts',        sortable: true,  num: true },
+    { key: 'avg',         label: 'Avg / post',   sortable: true,  num: true },
+    { key: 'streak',      label: 'Streak',       sortable: true,  num: true },
+    { key: 'trend',       label: 'Trend',        sortable: false },
+  ];
+
+  const TEAM_COLUMNS = [
+    { key: 'rank',        label: '#',            sortable: false },
+    { key: 'name',        label: 'Team',         sortable: true  },
+    { key: 'impressions', label: 'Impressions',  sortable: true,  num: true },
+    { key: 'delta',       label: 'Change',       sortable: true,  num: true },
+    { key: 'posts',       label: 'Posts',        sortable: true,  num: true },
+    { key: 'avg',         label: 'Avg / post',   sortable: true,  num: true },
+    { key: 'streak',      label: 'Streak',       sortable: true,  num: true },
+    { key: 'trend',       label: 'Trend',        sortable: false },
+  ];
+
+  function render() {
+    const teamView = view === 'teams';
+    const cols = (teamView ? TEAM_COLUMNS : PERSON_COLUMNS)
+      .filter((c) => !(c.hideWhenSingle && present.length < 2));
+
+    // Platform narrows the people first, so team totals follow the filter.
+    const people = rows.filter((r) => platform === 'all' || r.platform === platform);
+    const source = teamView ? buildTeams(people) : people;
+
+    const visible = source
+      .filter((r) =>
+        !query ||
+        (r.name ?? '').toLowerCase().includes(query) ||
+        (!teamView && r.handle.toLowerCase().includes(query))
+      )
+      .sort((a, b) => {
+        const av = a[sortKey], bv = b[sortKey];
+        if (typeof av === 'string' || typeof bv === 'string') {
+          return String(av ?? '').localeCompare(String(bv ?? '')) * -sortDir;
+        }
+        return ((av ?? -Infinity) - (bv ?? -Infinity)) * sortDir;
+      });
+
+    // summary tiles reflect the current filter
+    const totalImp = visible.reduce((s, r) => s + r.impressions, 0);
+    const totalPosts = visible.reduce((s, r) => s + (r.posts ?? 0), 0);
+    const topStreak = visible.reduce((n, r) => Math.max(n, r.streak ?? 0), 0);
+    document.getElementById('tiles').innerHTML = [
+      ['Total impressions', fmt(totalImp), exact(totalImp)],
+      [teamView ? 'Teams' : 'Handles tracked', String(visible.length), ''],
+      ['Posts in window', exact(totalPosts), ''],
+      ['Avg / post', totalPosts ? fmt(Math.round(totalImp / totalPosts)) : '—', ''],
+      ['Longest streak', topStreak ? `${topStreak}d` : '—', ''],
+    ].map(([label, value, title]) =>
+      `<div class="tile"><div class="label">${label}</div>
+       <div class="value"${title ? ` title="${title}"` : ''}>${value}</div></div>`
+    ).join('');
+
+    const head = cols.map((c) => {
+      const active = sortKey === c.key;
+      const attrs = [
+        c.num ? 'class="num sortable"' : c.sortable ? 'class="sortable"' : '',
+        c.sortable ? `data-key="${c.key}" tabindex="0" role="button"` : '',
+        active ? `aria-sort="${sortDir === -1 ? 'descending' : 'ascending'}"` : '',
+      ].filter(Boolean).join(' ');
+      const caret = active ? ` <span class="caret">${sortDir === -1 ? '▾' : '▴'}</span>` : '';
+      return `<th ${attrs}>${c.label}${caret}</th>`;
+    }).join('');
+
+    const body = visible.map((r, i) => {
+      let nameCell;
+      if (teamView) {
+        const who = r.members.map((m) => `@${m.handle}`).join(', ');
+        // The name is spelled out even next to a wordmark: some of these logos
+        // are icons only, and a row that never names the team is worse than a
+        // row that names it twice.
+        nameCell = `
+          <div class="team"><span class="slot">${wordmarkFor(r)}</span>
+            <span>
+              <span class="label">${r.name}</span>
+              <span class="members" title="${who}">${r.count} member${r.count === 1 ? '' : 's'}</span>
+            </span>
+          </div>`;
+      } else {
+        const initials = (r.name ?? r.handle).replace(/^@/, '').slice(0, 2).toUpperCase();
+        const avatar = r.avatar
+          ? `<img class="avatar" src="${r.avatar}" alt="">`
+          : `<span class="avatar" aria-hidden="true">${initials}</span>`;
+        nameCell = `
+          <div class="who">${avatar}
+            <span>
+              ${r.url ? `<a href="${r.url}" target="_blank" rel="noopener">${r.name ?? r.handle}</a>`
+                      : `<span style="font-weight:600">${r.name ?? r.handle}</span>`}
+              <span class="handle">@${r.handle}</span>
+            </span>
+          </div>`;
+      }
+
+      const cells = {
+        rank: `<td class="rank${i < 3 && sortKey === 'impressions' && sortDir === -1 ? ' top' : ''}">${i + 1}</td>`,
+        name: `<td>${nameCell}</td>`,
+        teamLabel: `<td>${teamChip(r)}</td>`,
+        platform: `<td><span class="chip">${PLATFORMS[r.platform] ?? r.platform}</span></td>`,
+        impressions: `<td class="num total" title="${exact(r.impressions)}">${fmt(r.impressions)}</td>`,
+        delta: `<td class="num">${deltaCell(r)}</td>`,
+        posts: `<td class="num">${r.posts ?? '—'}</td>`,
+        avg: `<td class="num" title="${exact(r.avg)}">${fmt(r.avg)}</td>`,
+        streak: `<td class="num">${streakCell(r)}</td>`,
+        trend: `<td class="spark-cell">${sparkline(r.hist)}</td>`,
+      };
+      return `<tr>${cols.map((c) => cells[c.key]).join('')}</tr>`;
+    }).join('');
+
+    board.innerHTML = visible.length
+      ? `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+      : `<div class="empty">Nothing matches that filter.</div>`;
+
+    board.querySelectorAll('th.sortable').forEach((th) => {
+      const go = () => {
+        const key = th.dataset.key;
+        if (sortKey === key) sortDir = -sortDir;
+        else { sortKey = key; sortDir = -1; }
+        render();
+      };
+      th.onclick = go;
+      th.onkeydown = (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); }
+      };
+    });
+  }
+
+  const when = DATA.updated
+    ? new Date(DATA.updated).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+    : 'unknown';
+  document.getElementById('sub').innerHTML =
+    `Impressions over a rolling <b>${DATA.windowDays ?? 30}-day</b> window. ` +
+    `Last fetched <b>${when}</b>.`;
+
+  if (DATA.notes?.length) {
+    document.getElementById('notes').innerHTML =
+      `<div class="notes"><b>Note from the last fetch:</b><br>${DATA.notes.join('<br>')}</div>`;
+  }
+  document.getElementById('footer').textContent =
+    'Numbers come from the X API, refreshed daily and stored per day so the ' +
+    'trend builds up. Streaks count UTC days with at least one original post ' +
+    `(replies and reposts don't count) and can't see past the ` +
+    `${DATA.windowDays ?? 30}-day window.`;
+
+  render();
+})();
+</script>
+</body>
+</html>

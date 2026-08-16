@@ -1,0 +1,5 @@
+.env*
+node_modules
+data.sample.js
+README.md
+logos/make-logos.cjs

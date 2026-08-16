@@ -1,0 +1,14 @@
+{
+  "name": "antler-x-leaderboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Leaderboard ranking X handles by total impressions over a rolling window.",
+  "type": "module",
+  "scripts": {
+    "refresh": "node fetch-x.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@vercel/blob": "^2.8.0"
+  }
+}
